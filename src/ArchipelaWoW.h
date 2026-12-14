@@ -14,6 +14,7 @@
 #include "NPCPackets.h"
 #include "ObjectGuid.h"
 #include "ObjectMgr.h"
+#include "Optional.h"
 #include "Player.h"
 #include "QuestDef.h"
 #include "Trainer.h"
@@ -44,6 +45,8 @@ namespace ModArchipelaWoW
         Network::WebSocketService& GetWebSocketService();
         const Items::GearPool& GetGearPool() const;
         const Items::StartingGear& GetStartingGear() const;
+        /// The level a class trainer asks for the spell, if one sells it
+        Optional<uint8> GetClassTrainerLevel(uint32 spellId) const;
         const std::unordered_map<ObjectGuid::LowType, AP_Character*>& GetCharacters() const;
 
         // Config methods
@@ -77,6 +80,7 @@ namespace ModArchipelaWoW
         void OnPlayerGetTrainerSpellState(const Player* player, uint32 spellId, Trainer::SpellState& state);
         void OnPlayerBeforeReceiveSpellListFromTrainer(Player* player, WorldPackets::NPC::TrainerList& trainerList);
         void OnPlayerAfterTrainSpell(Player* player, Creature* trainer, uint32 spellId);
+        void OnPlayerLearnTalents(Player* player);
         void OnPlayerUpdateSkill(Player* player, uint32 skillId, uint32 newValue);
         void OnPlayerCreateItem(Player* player, Item* item, uint32 count);
         /// Relays what the character typed to its Archipelago slot. Returns false when the
@@ -118,9 +122,11 @@ namespace ModArchipelaWoW
         Items::GearPool gearPool;
         Items::StartingGear startingGear;
         bool gearPoolBuilt;
+        std::unordered_map<uint32, uint8> classTrainerLevels;
 
         void InitializeConfig(bool reload);
         void BuildGearPool();
+        void LoadClassTrainerLevels();
         void LoadPlayerCreatureTemplates();
         void CreditDungeonEncounter(Map* map, uint32 encounterId);
         /// Unbinds the character from its slot and forgets its checks and preferences.

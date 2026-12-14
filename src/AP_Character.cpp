@@ -1453,6 +1453,47 @@ namespace ModArchipelaWoW
         grantingSpell = 0;
     }
 
+    void AP_Character::LearnRanksBelowStart()
+    {
+        if (startingLevel <= 1)
+        {
+            return;
+        }
+
+        // Below the character's own level too, for a run that has not yet received the Level Ups
+        // that carry it to the start.
+        uint8 maxLevel = std::min(startingLevel, player->GetLevel());
+
+        // Copied first, as learning a rank adds to the map
+        std::vector<uint32> knownSpells;
+        for (const auto& [spellId, _] : player->GetSpellMap())
+        {
+            if (player->HasSpell(spellId))
+            {
+                knownSpells.push_back(spellId);
+            }
+        }
+
+        for (uint32 spellId : knownSpells)
+        {
+            for (uint32 rank = sSpellMgr->GetNextSpellInChain(spellId); rank && !player->HasSpell(rank); rank = sSpellMgr->GetNextSpellInChain(rank))
+            {
+                Optional<uint8> reqLevel = sArchipelaWoW->GetClassTrainerLevel(rank);
+                if (!reqLevel.has_value() || reqLevel.value() > maxLevel)
+                {
+                    break;
+                }
+
+                // A randomized spell is refused by OnPlayerCanLearnSpell, which ends the chain here
+                player->learnSpell(rank);
+                if (!player->HasSpell(rank))
+                {
+                    break;
+                }
+            }
+        }
+    }
+
     void AP_Character::RemoveSpellIfUngranted(uint32 spellId)
     {
         if (grantedSpells.contains(spellId) || !player->HasSpell(spellId))
@@ -3054,6 +3095,7 @@ namespace ModArchipelaWoW
         // Runs after the loop above, so every spell the multiworld has already handed over has been
         // recorded and only the ones the character was never meant to have are taken back.
         RemoveUngrantedSpells();
+        LearnRanksBelowStart();
 
         // The buffs that waited for the slot data, as on a resurrection before the slot connected
         ApplyPendingWorldBuffs();

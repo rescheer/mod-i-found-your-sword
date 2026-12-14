@@ -49,7 +49,8 @@ namespace ModArchipelaWoW
         playerCreatureTemplates(),
         gearPool(),
         startingGear(),
-        gearPoolBuilt(false)
+        gearPoolBuilt(false),
+        classTrainerLevels()
     {
     }
 
@@ -120,6 +121,17 @@ namespace ModArchipelaWoW
         return startingGear;
     }
 
+    Optional<uint8> ArchipelaWoW::GetClassTrainerLevel(uint32 spellId) const
+    {
+        auto itr = classTrainerLevels.find(spellId);
+        if (itr == classTrainerLevels.end())
+        {
+            return {};
+        }
+
+        return itr->second;
+    }
+
     const std::unordered_map<ObjectGuid::LowType, AP_Character*>& ArchipelaWoW::GetCharacters() const
     {
         return apCharacters;
@@ -147,6 +159,7 @@ namespace ModArchipelaWoW
         if (reload)
         {
             BuildGearPool();
+            LoadClassTrainerLevels();
         }
     }
 
@@ -162,6 +175,32 @@ namespace ModArchipelaWoW
         gearPool.Build();
         startingGear.Build();
         gearPoolBuilt = true;
+    }
+
+    void ArchipelaWoW::LoadClassTrainerLevels()
+    {
+        classTrainerLevels.clear();
+        ReturnIfModDisabled;
+
+        // The trainer's level rather than the spell's own, which it does not always match. The rank
+        // chain itself is not here: some trainer rows leave ReqAbility empty, so it comes from the
+        // spell chains instead.
+        QueryResult result = WorldDatabase.Query(
+            "SELECT ts.`SpellId`, MIN(ts.`ReqLevel`) FROM `trainer_spell` ts "
+            "JOIN `trainer` t ON t.`Id` = ts.`TrainerId` "
+            "WHERE t.`Type` = {} GROUP BY ts.`SpellId`",
+            static_cast<uint32>(Trainer::Type::Class)
+        );
+        if (!result)
+        {
+            AP_LOG_WARN("Could not read the class trainers, characters starting above level 1 will have to buy every higher rank");
+            return;
+        }
+
+        do
+        {
+            classTrainerLevels[(*result)[0].Get<uint32>()] = (*result)[1].Get<uint8>();
+        } while (result->NextRow());
     }
 
     void ArchipelaWoW::LoadPlayerCreatureTemplates()
@@ -202,6 +241,7 @@ namespace ModArchipelaWoW
         // Deliberately here rather than in OnBeforeConfigLoad: the pool reads the item template
         // store, which worldserver only fills once the world is done initializing.
         BuildGearPool();
+        LoadClassTrainerLevels();
     }
 
     void ArchipelaWoW::OnWorldUpdate()
@@ -559,6 +599,22 @@ namespace ModArchipelaWoW
         if (apCharacters.contains(guid))
         {
             apCharacters[guid]->OnPlayerAfterTrainSpell(trainer, spellId);
+        }
+    }
+
+    void ArchipelaWoW::OnPlayerLearnTalents(Player* player)
+    {
+        ReturnIfModDisabled;
+
+        if (!player)
+        {
+            return;
+        }
+
+        auto guid = player->GetGUID().GetCounter();
+        if (apCharacters.contains(guid))
+        {
+            apCharacters[guid]->LearnRanksBelowStart();
         }
     }
 
