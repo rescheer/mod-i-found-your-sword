@@ -138,6 +138,9 @@ namespace ModArchipelaWoW
         /// Teaches the higher ranks of every known spell that a class trainer sells below the
         /// starting level: a run from level 1 would have bought them with gold this character never got.
         void LearnRanksBelowStart();
+        /// Raises every known weapon skill and Defense to the starting level's cap, as far as the character's
+        /// own level allows.
+        void RaiseSkillsToStart();
         void OnPlayerUpdateSkill(uint32 skillId, uint32 newValue);
         void ReopenTrainerWindow(Creature* trainer);
         void OnPlayerCreateItem(Item* item);

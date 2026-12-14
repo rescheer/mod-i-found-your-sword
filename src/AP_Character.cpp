@@ -988,6 +988,9 @@ namespace ModArchipelaWoW
         // which precedes the world update that flushes the flag, so a send from here would lose.
         experienceBarStale = true;
 
+        // The skill caps rise with the level, for a run still climbing to the start
+        RaiseSkillsToStart();
+
         if (IsSlotConnected())
         {
             ap->Set(ap->GetPlayerNumber(), "level", player->GetLevel());
@@ -1100,6 +1103,9 @@ namespace ModArchipelaWoW
 
     void AP_Character::OnPlayerAfterTrainSpell(Creature* trainer, uint32 spellId)
     {
+        // A weapon skill item only lets the weapon master sell the skill, which starts at 1 once bought
+        RaiseSkillsToStart();
+
         Optional<int> locationId = locations.spells.GetLocationId(spellId);
         if (!locationId.has_value() || checkedLocations.contains(locationId.value()))
         {
@@ -1490,6 +1496,34 @@ namespace ModArchipelaWoW
                 {
                     break;
                 }
+            }
+        }
+    }
+
+    void AP_Character::RaiseSkillsToStart()
+    {
+        if (startingLevel <= 1)
+        {
+            return;
+        }
+
+        // The skills a level 1 run would have raised by the start: its weapon skills, Defense, and any weapon
+        // skill trained later, whatever the level then. The apworld has no checks up to this value.
+        uint16 startValue = startingLevel * 5;
+        for (uint32 i = 0; i < sSkillLineStore.GetNumRows(); ++i)
+        {
+            SkillLineEntry const* skill = sSkillLineStore.LookupEntry(i);
+            if (!skill || (skill->categoryId != SKILL_CATEGORY_WEAPON && skill->id != SKILL_DEFENSE) || !player->HasSkill(skill->id))
+            {
+                continue;
+            }
+
+            // Capped by the character's own level, for a run that has not yet received the Level Ups that carry it to the start
+            uint16 maxValue = player->GetPureMaxSkillValue(skill->id);
+            uint16 value = std::min(startValue, maxValue);
+            if (player->GetPureSkillValue(skill->id) < value)
+            {
+                player->SetSkill(skill->id, player->GetSkillStep(skill->id), value, maxValue);
             }
         }
     }
@@ -3096,6 +3130,7 @@ namespace ModArchipelaWoW
         // recorded and only the ones the character was never meant to have are taken back.
         RemoveUngrantedSpells();
         LearnRanksBelowStart();
+        RaiseSkillsToStart();
 
         // The buffs that waited for the slot data, as on a resurrection before the slot connected
         ApplyPendingWorldBuffs();
