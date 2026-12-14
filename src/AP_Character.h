@@ -10,6 +10,7 @@
 #include "Item.h"
 #include "items/AP_ItemsContainer.h"
 #include "items/AP_Progressive.h"
+#include "items/AP_StartingGear.h"
 #include "items/AP_Traps.h"
 #include "items/AP_Zones.h"
 #include "locations/AP_LocationsContainer.h"
@@ -98,6 +99,10 @@ namespace ModArchipelaWoW
         bool IsHeirloomWeaponSent(uint8 slot) const;
         /// Heirloom Weapons that arrived before the player filled their slot.
         uint32 GetPendingHeirloomWeapons() const;
+        /// Whether the character started above level 1 and its player has yet to pick a role for its starting gear.
+        bool IsStartingGearWaiting() const;
+        /// Equips the starting gear for one of the class's roles, if it is still waiting.
+        void ChooseStartingGearRole(uint8 roleId);
         void Teleport(const Items::ZoneItem& zone);
         bool TeleportToPlayer(Player* target);
         /// AP_StoneShop::GetTierPrice, scaled by the slot's shop price multiplier
@@ -211,6 +216,13 @@ namespace ModArchipelaWoW
         /// Who sent each Heirloom Weapon received so far, in order, so its size is the received count.
         /// Rebuilt from the item list the server replays on every connection, like progressiveCounts.
         std::vector<int> heirloomWeaponSenders;
+        /// STARTING_GEAR_*: whether the character is owed its starting gear, or has had it. Only moves forward,
+        /// so the start zone item replayed on a later connection cannot hand it out twice.
+        uint8 startingGear;
+        /// Set once the role menu has opened by itself this login.
+        bool startingGearPrompted;
+        /// Game time until which the starting gear waits, after a teleport.
+        std::chrono::milliseconds startingGearHeldUntil;
         uint8 maxLevel;
         /// The seed's starting level: the Archipelago level never goes below it, as the seed has no Level
         /// locations up to it.
@@ -270,6 +282,14 @@ namespace ModArchipelaWoW
         void LoadPreferences();
         void SavePreferences();
         void SendPendingHeirloomWeapons();
+        /// Gives the starting gear, or opens the role menu for it, once the character is ready for it.
+        void UpdateStartingGear();
+        /// Whether the gear can be equipped now: the items are synced, the level reached, and the character
+        /// alive, out of combat and not on its way somewhere. Tells the character why not when asked to.
+        bool CanReceiveStartingGear(bool tell);
+        void GiveStartingGear(const Items::StartingGearRole& role);
+        void EquipStartingGear(uint8 slot, uint32 itemId);
+        void GiveStartingAmmo();
         void SyncLocationChecks();
         void CatchUpMissedProgress();
         /// Writes the quests the character has turned in to the slot's data storage, for the launcher's tracker.

@@ -40,6 +40,8 @@ namespace ModArchipelaWoW
         void OnLocationInfo(const std::list<Network::Client::NetworkItem>& items);
         /// Closes the shop's merchant window, if it is open, with the main menu in its place.
         void OnShopSoldOut();
+        /// Opens the menu that picks a role for the starting gear, without the stone being used.
+        void SendStartingGearMenu();
 
     private:
         struct GlyphSpell
@@ -130,12 +132,15 @@ namespace ModArchipelaWoW
         void HandleHeirloomWeaponSlotAction(Item* item, uint32 action);
         void SendHeirloomWeaponListMenu(Item* item);
         void HandleHeirloomWeaponListAction(Item* item, uint32 action);
+        void SendStartingGearMenu(Item* item);
+        void HandleStartingGearAction(uint32 action);
         std::string GetItemName(uint32 itemId);
         static std::string GetItemIcon(uint32 itemId);
         static std::string GetItemIcon(const ItemTemplate* itemTemplate);
         void StartGossipMenu(uint32 titleTextId, uint32 sender);
         void SendGossipMenu(Item* item);
-        void AddGossipItem(const std::string& icon, const std::string& text, uint32 action);
+        /// A `confirm` text asks the player to confirm the choice in a popup.
+        void AddGossipItem(const std::string& icon, const std::string& text, uint32 action, const std::string& confirm = "");
         void AddGossipItemBack();
         void AddGossipItemBackToMainMenu();
         std::string GossipItemText(const std::string& icon, const std::string& text);

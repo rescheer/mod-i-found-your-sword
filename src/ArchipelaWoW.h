@@ -8,6 +8,7 @@
 #include "IoContext.h"
 #include "Item.h"
 #include "items/AP_GearPool.h"
+#include "items/AP_StartingGear.h"
 #include "Map.h"
 #include "network/AP_WebSocketService.h"
 #include "NPCPackets.h"
@@ -42,6 +43,7 @@ namespace ModArchipelaWoW
         uint32 GetCreatureTemplateForPlayer(std::string name);
         Network::WebSocketService& GetWebSocketService();
         const Items::GearPool& GetGearPool() const;
+        const Items::StartingGear& GetStartingGear() const;
         const std::unordered_map<ObjectGuid::LowType, AP_Character*>& GetCharacters() const;
 
         // Config methods
@@ -114,6 +116,7 @@ namespace ModArchipelaWoW
         std::unordered_map<std::string, uint32> playerCreatureTemplates;
         std::unique_ptr<Network::WebSocketService> wsService;
         Items::GearPool gearPool;
+        Items::StartingGear startingGear;
         bool gearPoolBuilt;
 
         void InitializeConfig(bool reload);

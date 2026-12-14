@@ -38,6 +38,10 @@ namespace ModArchipelaWoW::Items
         Optional<uint32> Roll(GearCategory category, uint32 quality, Player const* player,
             uint8 levelWindow, bool allArmorTypes, bool heldOffHands, uint8 goalMaxLevel) const;
 
+        /// The pool's pieces of one category and quality at one level, the required level or a quest
+        /// reward's quest level. Empty for a level or quality the pool does not hold.
+        const std::vector<ItemTemplate const*>& GetItems(GearCategory category, uint32 quality, uint32 level) const;
+
     private:
         // Only uncommon and rare gear is ever handed out, so the quality axis is two buckets wide
         // rather than the seven ITEM_QUALITY_* values.

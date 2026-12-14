@@ -48,6 +48,7 @@ namespace ModArchipelaWoW
         apCharacters(),
         playerCreatureTemplates(),
         gearPool(),
+        startingGear(),
         gearPoolBuilt(false)
     {
     }
@@ -114,6 +115,11 @@ namespace ModArchipelaWoW
         return gearPool;
     }
 
+    const Items::StartingGear& ArchipelaWoW::GetStartingGear() const
+    {
+        return startingGear;
+    }
+
     const std::unordered_map<ObjectGuid::LowType, AP_Character*>& ArchipelaWoW::GetCharacters() const
     {
         return apCharacters;
@@ -154,6 +160,7 @@ namespace ModArchipelaWoW
         }
 
         gearPool.Build();
+        startingGear.Build();
         gearPoolBuilt = true;
     }
 

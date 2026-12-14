@@ -163,6 +163,11 @@ static uint32 GetStartingGold(uint8 startingLevel)
     return money;
 }
 
+// The starting gear's progress, saved in `preferences`.`startingGear`
+constexpr uint8 STARTING_GEAR_NONE = 0;
+constexpr uint8 STARTING_GEAR_WAITING = 1;
+constexpr uint8 STARTING_GEAR_GIVEN = 2;
+
 // How long the traps wait once the character is done teleporting
 constexpr std::chrono::milliseconds TRAP_DELAY_AFTER_TELEPORT(3 * IN_MILLISECONDS);
 // LocationScouts' create_as_hint: hint the locations, and announce only the hints that are new
@@ -209,6 +214,9 @@ namespace ModArchipelaWoW
         heirloomWeapons(),
         heirloomWeaponsSent(0),
         heirloomWeaponSenders(),
+        startingGear(STARTING_GEAR_NONE),
+        startingGearPrompted(false),
+        startingGearHeldUntil(0),
         maxLevel(0),
         startingLevel(1),
         startZoneItemId(0),
@@ -277,6 +285,7 @@ namespace ModArchipelaWoW
             CheckIsInLockedZone();
             SavePosition();
             SpringPendingTraps();
+            UpdateStartingGear();
             if (bombRun && !Traps::UpdateBombRun(player, *bombRun))
             {
                 bombRun.reset();
@@ -485,6 +494,212 @@ namespace ModArchipelaWoW
     {
         uint32 arrived = std::min<uint32>(static_cast<uint32>(heirloomWeaponSenders.size()), items.heirlooms.weaponSlots);
         return arrived > heirloomWeaponsSent ? arrived - heirloomWeaponsSent : 0;
+    }
+
+    bool AP_Character::IsStartingGearWaiting() const
+    {
+        return startingGear == STARTING_GEAR_WAITING;
+    }
+
+    void AP_Character::ChooseStartingGearRole(uint8 roleId)
+    {
+        if (startingGear != STARTING_GEAR_WAITING || !CanReceiveStartingGear(true))
+        {
+            return;
+        }
+
+        if (const Items::StartingGearRole* role = Items::StartingGear::GetRole(player->getClass(), roleId))
+        {
+            GiveStartingGear(*role);
+        }
+    }
+
+    void AP_Character::UpdateStartingGear()
+    {
+        if (startingGear != STARTING_GEAR_WAITING)
+        {
+            return;
+        }
+
+        // Held like the traps: the start zone teleport would close the menu in its loading screen
+        std::chrono::milliseconds now = GameTime::GetGameTimeMS();
+        if (player->IsBeingTeleported())
+        {
+            startingGearHeldUntil = now + TRAP_DELAY_AFTER_TELEPORT;
+            return;
+        }
+        if (now < startingGearHeldUntil || !CanReceiveStartingGear(false))
+        {
+            return;
+        }
+
+        std::vector<const Items::StartingGearRole*> roles = Items::StartingGear::GetRoles(player->getClass());
+        if (roles.size() == 1)
+        {
+            GiveStartingGear(*roles.front());
+            return;
+        }
+
+        // Once per login. Closed unanswered, the menu waits at the top of the stone's, and opens again on the next login.
+        if (!startingGearPrompted)
+        {
+            startingGearPrompted = true;
+            ChatHandler(player->GetSession()).SendSysMessage("|cFFFFF380Choose a role for your starting gear in the Archipelago Stone.");
+            apStone.SendStartingGearMenu();
+        }
+    }
+
+    bool AP_Character::CanReceiveStartingGear(bool tell)
+    {
+        // The level comes with the Level Up items the slot starts with, and the gear asks for it
+        const char* reason = nullptr;
+        if (!itemsSynced || player->GetLevel() < startingLevel || player->IsBeingTeleported())
+        {
+            reason = "|cFFFF0000Your starting gear is not ready yet. Try again in a moment.";
+        }
+        else if (!player->IsAlive())
+        {
+            reason = "|cFFFF0000Cannot do this while dead.";
+        }
+        else if (player->IsInCombat())
+        {
+            reason = "|cFFFF0000Cannot do this while in combat.";
+        }
+
+        if (reason && tell)
+        {
+            ChatHandler(player->GetSession()).SendSysMessage(reason);
+        }
+
+        return !reason;
+    }
+
+    void AP_Character::GiveStartingGear(const Items::StartingGearRole& role)
+    {
+        std::vector<Items::StartingGearPiece> pieces = sArchipelaWoW->GetStartingGear().Pick(sArchipelaWoW->GetGearPool(), role, player, startingLevel);
+        for (const Items::StartingGearPiece& piece : pieces)
+        {
+            EquipStartingGear(piece.slot, piece.itemId);
+        }
+
+        if (player->getClass() == CLASS_HUNTER)
+        {
+            GiveStartingAmmo();
+        }
+
+        // Right away rather than at the next autosave, like the state below
+        player->SaveToDB(false, false);
+        startingGear = STARTING_GEAR_GIVEN;
+        SavePreferences();
+
+        ChatHandler(player->GetSession()).SendSysMessage("|cFFFFF380You received your starting gear!");
+    }
+
+    void AP_Character::EquipStartingGear(uint8 slot, uint32 itemId)
+    {
+        const ItemTemplate* itemTemplate = sObjectMgr->GetItemTemplate(itemId);
+        if (!itemTemplate)
+        {
+            return;
+        }
+
+        std::vector<uint8> slots = { slot };
+        if (itemTemplate->InventoryType == INVTYPE_2HWEAPON)
+        {
+            slots.push_back(EQUIPMENT_SLOT_OFFHAND);
+        }
+
+        // What the character was created wearing makes way. Anything better was earned while the gear
+        // waited for a role, so it stays and the new piece is mailed instead.
+        for (uint8 used : slots)
+        {
+            Item* current = player->GetItemByPos(INVENTORY_SLOT_BAG_0, used);
+            if (current && current->GetTemplate()->Quality >= ITEM_QUALITY_UNCOMMON)
+            {
+                MailItemReward(itemId, 0, ap->GetPlayerNumber());
+                return;
+            }
+        }
+
+        for (uint8 used : slots)
+        {
+            player->DestroyItem(INVENTORY_SLOT_BAG_0, used, true);
+        }
+
+        uint16 dest;
+        if (player->CanEquipNewItem(slot, dest, itemId, false) != EQUIP_ERR_OK)
+        {
+            MailItemReward(itemId, 0, ap->GetPlayerNumber());
+            return;
+        }
+
+        player->EquipNewItem(dest, itemId, true);
+    }
+
+    void AP_Character::GiveStartingAmmo()
+    {
+        Item* ranged = player->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_RANGED);
+        const ItemTemplate* weapon = ranged ? ranged->GetTemplate() : nullptr;
+        if (!weapon || weapon->Class != ITEM_CLASS_WEAPON)
+        {
+            return;
+        }
+
+        uint32 bagSubClass;
+        uint32 ammoSubClass;
+        switch (weapon->SubClass)
+        {
+            case ITEM_SUBCLASS_WEAPON_BOW:
+            case ITEM_SUBCLASS_WEAPON_CROSSBOW:
+                bagSubClass = ITEM_SUBCLASS_QUIVER;
+                ammoSubClass = ITEM_SUBCLASS_ARROW;
+                break;
+            case ITEM_SUBCLASS_WEAPON_GUN:
+                bagSubClass = ITEM_SUBCLASS_AMMO_POUCH;
+                ammoSubClass = ITEM_SUBCLASS_BULLET;
+                break;
+            default:
+                return;
+        }
+
+        const Items::StartingGear& startingGearItems = sArchipelaWoW->GetStartingGear();
+        Optional<uint32> bagId = startingGearItems.PickAmmoBag(player, bagSubClass);
+        Optional<uint32> ammoId = startingGearItems.PickAmmo(player, ammoSubClass);
+        if (!bagId || !ammoId)
+        {
+            return;
+        }
+
+        // The quiver or ammo pouch the character was created with goes, along with the ammo in it
+        for (uint8 slot = INVENTORY_SLOT_BAG_START; slot < INVENTORY_SLOT_BAG_END; ++slot)
+        {
+            Item* bag = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
+            if (bag && bag->GetTemplate()->Class == ITEM_CLASS_QUIVER)
+            {
+                player->DestroyItem(INVENTORY_SLOT_BAG_0, slot, true);
+            }
+        }
+
+        const ItemTemplate* bagTemplate = sObjectMgr->GetItemTemplate(bagId.value());
+        const ItemTemplate* ammoTemplate = sObjectMgr->GetItemTemplate(ammoId.value());
+        uint8 bagSlot = player->FindEquipSlot(bagTemplate, NULL_SLOT, false);
+        uint16 dest;
+        if (bagSlot == NULL_SLOT || player->CanEquipNewItem(bagSlot, dest, bagId.value(), false) != EQUIP_ERR_OK)
+        {
+            MailItemReward(bagId.value(), 0, ap->GetPlayerNumber());
+            return;
+        }
+
+        player->EquipNewItem(dest, bagId.value(), true);
+
+        ItemPosCountVec ammoDest;
+        uint32 count = bagTemplate->ContainerSlots * ammoTemplate->GetMaxStackSize();
+        if (player->CanStoreNewItem(bagSlot, NULL_SLOT, ammoDest, ammoId.value(), count) == EQUIP_ERR_OK)
+        {
+            player->StoreNewItem(ammoDest, ammoId.value(), true);
+        }
+
+        player->SetAmmo(ammoId.value());
     }
 
     void AP_Character::Teleport(const Items::ZoneItem& zone)
@@ -1375,6 +1590,7 @@ namespace ModArchipelaWoW
         casterWorldBuffs = (*result)[6].Get<bool>();
         pendingWorldBuffs = (*result)[7].Get<uint8>();
         casterWeapons = (*result)[8].Get<bool>();
+        startingGear = (*result)[10].Get<uint8>();
 
         std::istringstream traps((*result)[9].Get<std::string>());
         std::string trap;
@@ -1399,7 +1615,7 @@ namespace ModArchipelaWoW
         Database::AP_DatabasePreparedStatement* stmt = Database::ArchipelaWoWDatabase.GetPreparedStatement(Database::AP_REP_PREFERENCES);
         stmt->SetArguments(player->GetGUID().GetCounter(), casterHeirlooms, allArmorTypes,
             heirloomWeapons[0], heirloomWeapons[1], heirloomWeapons[2], heirloomWeaponsSent, casterWorldBuffs, pendingWorldBuffs,
-            casterWeapons, traps);
+            casterWeapons, traps, startingGear);
         Database::ArchipelaWoWDatabase.Execute(stmt);
     }
 
@@ -1641,6 +1857,12 @@ namespace ModArchipelaWoW
                 Teleport(zone.value());
 
                 player->ModifyMoney(GetStartingGold(startingLevel));
+
+                if (startingLevel > 1 && startingGear == STARTING_GEAR_NONE)
+                {
+                    startingGear = STARTING_GEAR_WAITING;
+                    SavePreferences();
+                }
             }
 
             for (uint32 itemId : zone.value().keys)

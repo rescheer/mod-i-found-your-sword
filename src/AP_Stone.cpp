@@ -14,6 +14,7 @@
 #include "GossipDef.h"
 #include "Item.h"
 #include "ItemPackets.h"
+#include "items/AP_StartingGear.h"
 #include "items/AP_Zones.h"
 #include "ItemTemplate.h"
 #include "Map.h"
@@ -69,6 +70,7 @@ constexpr uint32 GOSSIP_ITEM_GLYPHS = 6;
 constexpr uint32 GOSSIP_ITEM_FRIEND_TELEPORT = 7;
 constexpr uint32 GOSSIP_ITEM_PREFERENCES = 8;
 constexpr uint32 GOSSIP_ITEM_SHOP = 9;
+constexpr uint32 GOSSIP_ITEM_STARTING_GEAR = 10;
 
 constexpr uint32 GOSSIP_MENU_TELE_ZONE = 1;
 constexpr uint32 GOSSIP_ITEM_TELE_ZONE_EASTERN_KINGDOMS = 1;
@@ -110,6 +112,8 @@ constexpr uint32 GOSSIP_ITEM_PREFERENCES_WEAPON_ROLE = 5;
 constexpr uint32 GOSSIP_MENU_HEIRLOOM_WEAPON_SLOTS = 16;
 constexpr uint32 GOSSIP_MENU_HEIRLOOM_WEAPONS = 17;
 
+constexpr uint32 GOSSIP_MENU_STARTING_GEAR = 18;
+
 // archipelawow_world_011_glyph_texts.sql
 constexpr uint32 GOSSIP_TEXT_GLYPHS = 100500;
 constexpr uint32 GOSSIP_TEXT_GLYPH_SLOTS = 100501;
@@ -128,6 +132,9 @@ constexpr uint32 GOSSIP_TEXT_FRIEND_TELEPORT = 100507;
 constexpr uint32 GOSSIP_TEXT_PREFERENCES = 100508;
 constexpr uint32 GOSSIP_TEXT_HEIRLOOM_WEAPON_SLOTS = 100509;
 constexpr uint32 GOSSIP_TEXT_HEIRLOOM_WEAPONS = 100510;
+
+// archipelawow_world_021_gear_text.sql
+constexpr uint32 GOSSIP_TEXT_STARTING_GEAR = 100511;
 // Serverside-only, it only carries the cooldown: the core saves a spell cooldown with the character.
 constexpr uint32 FRIEND_TELEPORT_SPELL_ID = 100501;
 constexpr std::chrono::minutes FRIEND_TELEPORT_COOLDOWN(30);
@@ -311,6 +318,10 @@ namespace ModArchipelaWoW
         else if (sender == GOSSIP_MENU_HEIRLOOM_WEAPONS)
         {
             HandleHeirloomWeaponListAction(item, action);
+        }
+        else if (sender == GOSSIP_MENU_STARTING_GEAR)
+        {
+            HandleStartingGearAction(action);
         }
     }
 
@@ -526,6 +537,10 @@ namespace ModArchipelaWoW
     void AP_Stone::SendMainMenu(Item* item)
     {
         StartGossipMenu(GOSSIP_TEXT_MAIN, GOSSIP_MENU_MAIN);
+        if (apCharacter->IsStartingGearWaiting())
+        {
+            AddGossipItem("Icons/INV_Chest_Chain_10", "Starting gear - |cFFC80000choose a role", GOSSIP_ITEM_STARTING_GEAR);
+        }
         AddGossipItem("Icons/INV_Letter_03", "Open Mailbox", GOSSIP_ITEM_MAILBOX);
 
         // The real item shows its cooldown on the tooltip, which a gossip entry has not got, so the
@@ -585,6 +600,7 @@ namespace ModArchipelaWoW
         else if (action == GOSSIP_ITEM_FRIEND_TELEPORT) SendFriendTeleportMenu(item);
         else if (action == GOSSIP_ITEM_PREFERENCES) SendPreferencesMenu(item);
         else if (action == GOSSIP_ITEM_SHOP) HandleShopAction();
+        else if (action == GOSSIP_ITEM_STARTING_GEAR) SendStartingGearMenu(item);
 #ifdef MOD_ARCHIPELAWOW_TRANSMOG
         else if (action == GOSSIP_ITEM_TRANSMOG) HandleTransmogAction(item);
 #endif
@@ -1540,6 +1556,32 @@ namespace ModArchipelaWoW
         SendHeirloomWeaponSlotsMenu(item);
     }
 
+    void AP_Stone::SendStartingGearMenu()
+    {
+        if (Item* item = player->GetItemByEntry(AP_STONE_ITEM_ID))
+        {
+            SendStartingGearMenu(item);
+        }
+    }
+
+    void AP_Stone::SendStartingGearMenu(Item* item)
+    {
+        StartGossipMenu(GOSSIP_TEXT_STARTING_GEAR, GOSSIP_MENU_STARTING_GEAR);
+        for (const Items::StartingGearRole* role : Items::StartingGear::GetRoles(player->getClass()))
+        {
+            AddGossipItem(role->icon, role->name, role->id,
+                fmt::format("Equip starting gear for {}? This cannot be changed later.", role->name));
+        }
+        AddGossipItemBackToMainMenu();
+        SendGossipMenu(item);
+    }
+
+    void AP_Stone::HandleStartingGearAction(uint32 action)
+    {
+        player->PlayerTalkClass->SendCloseGossip();
+        apCharacter->ChooseStartingGearRole(static_cast<uint8>(action));
+    }
+
     std::string AP_Stone::GetItemName(uint32 itemId)
     {
         const ItemTemplate* itemTemplate = sObjectMgr->GetItemTemplate(itemId);
@@ -1584,9 +1626,9 @@ namespace ModArchipelaWoW
         player->PlayerTalkClass->SendGossipMenu(gossipTitleTextId, item->GetGUID());
     }
 
-    void AP_Stone::AddGossipItem(const std::string& icon, const std::string& text, uint32 action)
+    void AP_Stone::AddGossipItem(const std::string& icon, const std::string& text, uint32 action, const std::string& confirm)
     {
-        player->PlayerTalkClass->GetGossipMenu().AddMenuItem(gossipIdx++, GOSSIP_ICON_CHAT, GossipItemText(icon, text), gossipSender, action, "", 0);
+        player->PlayerTalkClass->GetGossipMenu().AddMenuItem(gossipIdx++, GOSSIP_ICON_CHAT, GossipItemText(icon, text), gossipSender, action, confirm, 0);
     }
 
     void AP_Stone::AddGossipItemBack()

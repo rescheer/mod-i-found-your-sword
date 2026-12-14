@@ -275,6 +275,20 @@ namespace ModArchipelaWoW::Items
         return Acore::Containers::SelectRandomContainerElement(slot->second)->ItemId;
     }
 
+    const std::vector<ItemTemplate const*>& GearPool::GetItems(GearCategory category, uint32 quality, uint32 level) const
+    {
+        static const LevelBucket empty;
+
+        Optional<std::size_t> qualityIndex = QualityIndex(quality);
+        if (!qualityIndex || category >= GearCategory::Count)
+        {
+            return empty;
+        }
+
+        auto const& levels = buckets[static_cast<std::size_t>(category)][*qualityIndex];
+        return level < levels.size() ? levels[level] : empty;
+    }
+
     uint32 GearPool::SlotOf(ItemTemplate const* item)
     {
         return item->InventoryType == INVTYPE_ROBE ? INVTYPE_CHEST : item->InventoryType;
