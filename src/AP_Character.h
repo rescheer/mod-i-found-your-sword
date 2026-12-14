@@ -236,6 +236,9 @@ namespace ModArchipelaWoW
         /// The zone item the character is teleported to, and given its starting gold with, on first receiving
         /// it: the seed's starting zone with a starting level. 0 when there is none.
         int64_t startZoneItemId;
+        /// The taxi nodes of the zones below the starting bracket, taught with the starting zone: the seed has
+        /// no locations for them.
+        std::vector<uint32> startFlightPaths;
         /// Set when the slot's Progressive Level Cap items cap the level experience can reach, which the
         /// character's own level then follows instead of waiting for Level Up items.
         bool progressiveLevelCap;

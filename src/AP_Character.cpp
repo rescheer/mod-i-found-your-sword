@@ -1941,6 +1941,15 @@ namespace ModArchipelaWoW
         {
             unlockedZones.insert(zone.value().id);
 
+            // Taught on every pass, as a node costs nothing to teach again
+            if (itemId == startZoneItemId)
+            {
+                for (uint32 nodeId : startFlightPaths)
+                {
+                    player->m_taxi.SetTaximaskNode(nodeId);
+                }
+            }
+
             // The item comes with the starting inventory on the first connection, and itemIndex keeps it from doing so again
             if (!alreadyRewarded && itemId == startZoneItemId)
             {
@@ -2933,6 +2942,7 @@ namespace ModArchipelaWoW
             maxLevel = data.at("maxlevel");
             // Missing from seeds generated before the apworld had a starting zone
             startZoneItemId = data.value("start_zone", int64_t(0));
+            startFlightPaths = data.value("start_flight_paths", std::vector<uint32>());
         }
         catch (const std::exception& ex)
         {
