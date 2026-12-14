@@ -48,8 +48,8 @@ namespace ModArchipelaWoW::Items
     };
 
     /// The gear a character starting above level 1 is given: the uncommon pieces of the gear pool a few
-    /// levels under the starting level that suit the role its player picks, and for a hunter a quiver
-    /// or ammo pouch full of ammo.
+    /// levels under the starting level that suit the role its player picks, and ammo for a bow, crossbow
+    /// or gun: a quiver or ammo pouch full for a hunter, a stack for anyone else.
     class StartingGear
     {
     public:
@@ -70,7 +70,7 @@ namespace ModArchipelaWoW::Items
         Optional<uint32> PickAmmo(const Player* player, uint32 ammoSubClass) const;
 
     private:
-        // Vendor-sold for gold, so they are the plain ones every hunter of the level has access to.
+        // Vendor-sold for gold, so they are the plain ones every character of the level has access to.
         std::vector<const ItemTemplate*> ammoBags;
         std::vector<const ItemTemplate*> ammo;
     };

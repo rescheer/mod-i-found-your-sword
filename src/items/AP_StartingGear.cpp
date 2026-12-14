@@ -434,7 +434,7 @@ namespace ModArchipelaWoW::Items
         QueryResult result = WorldDatabase.Query("SELECT DISTINCT `item` FROM `npc_vendor` WHERE `item` > 0 AND `ExtendedCost` = 0");
         if (!result)
         {
-            AP_LOG_WARN("Could not read the vendor items, hunters starting above level 1 will get no quiver or ammo");
+            AP_LOG_WARN("Could not read the vendor items, characters starting above level 1 will get no quiver or ammo");
             return;
         }
 

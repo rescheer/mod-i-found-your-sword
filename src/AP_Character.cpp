@@ -582,10 +582,7 @@ namespace ModArchipelaWoW
             EquipStartingGear(piece.slot, piece.itemId);
         }
 
-        if (player->getClass() == CLASS_HUNTER)
-        {
-            GiveStartingAmmo();
-        }
+        GiveStartingAmmo();
 
         // Right away rather than at the next autosave, like the state below
         player->SaveToDB(false, false);
@@ -663,9 +660,27 @@ namespace ModArchipelaWoW
         }
 
         const Items::StartingGear& startingGearItems = sArchipelaWoW->GetStartingGear();
-        Optional<uint32> bagId = startingGearItems.PickAmmoBag(player, bagSubClass);
         Optional<uint32> ammoId = startingGearItems.PickAmmo(player, ammoSubClass);
-        if (!bagId || !ammoId)
+        if (!ammoId)
+        {
+            return;
+        }
+
+        // A warrior's or rogue's bow or gun is for pulling: one stack in the backpack does
+        if (player->getClass() != CLASS_HUNTER)
+        {
+            ItemPosCountVec ammoDest;
+            uint32 count = sObjectMgr->GetItemTemplate(ammoId.value())->GetMaxStackSize();
+            if (player->CanStoreNewItem(INVENTORY_SLOT_BAG_0, NULL_SLOT, ammoDest, ammoId.value(), count) == EQUIP_ERR_OK)
+            {
+                player->StoreNewItem(ammoDest, ammoId.value(), true);
+            }
+            player->SetAmmo(ammoId.value());
+            return;
+        }
+
+        Optional<uint32> bagId = startingGearItems.PickAmmoBag(player, bagSubClass);
+        if (!bagId)
         {
             return;
         }
