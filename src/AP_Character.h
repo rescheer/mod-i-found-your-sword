@@ -212,6 +212,9 @@ namespace ModArchipelaWoW
         /// Rebuilt from the item list the server replays on every connection, like progressiveCounts.
         std::vector<int> heirloomWeaponSenders;
         uint8 maxLevel;
+        /// The seed's starting level: the Archipelago level never goes below it, as the seed has no Level
+        /// locations up to it.
+        uint8 startingLevel;
         /// Set when the slot's Progressive Level Cap items cap the level experience can reach, which the
         /// character's own level then follows instead of waiting for Level Up items.
         bool progressiveLevelCap;

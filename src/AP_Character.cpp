@@ -176,6 +176,7 @@ namespace ModArchipelaWoW
         heirloomWeaponsSent(0),
         heirloomWeaponSenders(),
         maxLevel(0),
+        startingLevel(1),
         progressiveLevelCap(false),
         levelCapItems(0),
         apLevel(1),
@@ -2428,6 +2429,8 @@ namespace ModArchipelaWoW
             shopPriceMultiplier = options.value("stone_shop_price_multiplier", DEFAULT_SHOP_PRICE_MULTIPLIER);
             // Missing from seeds generated before the apworld had a Progressive Level Cap
             progressiveLevelCap = options.value("randomize_level_ups", LEVEL_UPS_SHUFFLED) == LEVEL_UPS_PROGRESSIVE_LEVEL_CAP;
+            // Missing from seeds generated before the apworld had a starting level
+            startingLevel = static_cast<uint8>(std::min<uint32>(options.value("starting_level", 1u), STRONG_MAX_LEVEL));
 
             const auto& locationData = data.at("locations");
             for (const auto& level : locationData.at("levels"))
@@ -2586,6 +2589,14 @@ namespace ModArchipelaWoW
         {
             tags.push_back("DeathLink");
             ap->ConnectUpdate(0b111, tags);
+        }
+
+        // The levels below the start come as items, Level Ups or Progressive Level Caps, while the experience starts at it
+        if (apLevel < startingLevel)
+        {
+            apLevel = startingLevel;
+            apExp = 0;
+            LoadXPForLevel();
         }
 
         // The character's level follows the experience in this mode, and is saved apart from it
