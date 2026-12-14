@@ -177,6 +177,7 @@ namespace ModArchipelaWoW
         heirloomWeaponSenders(),
         maxLevel(0),
         startingLevel(1),
+        startZoneItemId(0),
         progressiveLevelCap(false),
         levelCapItems(0),
         apLevel(1),
@@ -1600,6 +1601,12 @@ namespace ModArchipelaWoW
         {
             unlockedZones.insert(zone.value().id);
 
+            // The item comes with the starting inventory on the first connection, and itemIndex keeps it from doing so again
+            if (!alreadyRewarded && itemId == startZoneItemId)
+            {
+                Teleport(zone.value());
+            }
+
             for (uint32 itemId : zone.value().keys)
             {
                 if (!player->HasItemCount(itemId, 1))
@@ -2576,6 +2583,8 @@ namespace ModArchipelaWoW
 
             goalAchievementId = data.at("goal");
             maxLevel = data.at("maxlevel");
+            // Missing from seeds generated before the apworld had a starting zone
+            startZoneItemId = data.value("start_zone", int64_t(0));
         }
         catch (const std::exception& ex)
         {

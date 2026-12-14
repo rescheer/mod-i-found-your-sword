@@ -215,6 +215,9 @@ namespace ModArchipelaWoW
         /// The seed's starting level: the Archipelago level never goes below it, as the seed has no Level
         /// locations up to it.
         uint8 startingLevel;
+        /// The zone item the character is teleported to on first receiving it, the seed's starting zone with a
+        /// starting level. 0 when there is none.
+        int64_t startZoneItemId;
         /// Set when the slot's Progressive Level Cap items cap the level experience can reach, which the
         /// character's own level then follows instead of waiting for Level Up items.
         bool progressiveLevelCap;
