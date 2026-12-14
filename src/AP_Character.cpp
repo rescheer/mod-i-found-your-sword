@@ -129,6 +129,40 @@ constexpr SoulstoneRank SOULSTONE_RANKS[] = {
     { 70, 27239 },
     { 76, 47883 },
 };
+
+struct StartingGold
+{
+    uint8 level;
+    uint32 money;
+};
+
+// Given with the starting zone to a character starting above level 1: about what a level 1 run holds on
+// reaching the level, at a slow pace of play, as simulated with tools/gold_sim in the apworld repository.
+// 30 and 50 are raised a little, so a higher start never brings less.
+constexpr StartingGold STARTING_GOLD[] = {
+    { 10, 63 * SILVER },
+    { 20, 1 * GOLD + 40 * SILVER },
+    { 30, 2 * GOLD },
+    { 40, 12 * GOLD },
+    { 50, 15 * GOLD },
+    { 60, 29 * GOLD },
+    { 70, 220 * GOLD },
+};
+
+static uint32 GetStartingGold(uint8 startingLevel)
+{
+    uint32 money = 0;
+    for (const StartingGold& entry : STARTING_GOLD)
+    {
+        if (startingLevel >= entry.level)
+        {
+            money = entry.money;
+        }
+    }
+
+    return money;
+}
+
 // How long the traps wait once the character is done teleporting
 constexpr std::chrono::milliseconds TRAP_DELAY_AFTER_TELEPORT(3 * IN_MILLISECONDS);
 // LocationScouts' create_as_hint: hint the locations, and announce only the hints that are new
@@ -1605,6 +1639,8 @@ namespace ModArchipelaWoW
             if (!alreadyRewarded && itemId == startZoneItemId)
             {
                 Teleport(zone.value());
+
+                player->ModifyMoney(GetStartingGold(startingLevel));
             }
 
             for (uint32 itemId : zone.value().keys)
