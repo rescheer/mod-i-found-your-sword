@@ -2217,13 +2217,13 @@ namespace ModArchipelaWoW
 
         if (itemId == items.levels)
         {
+            if (!alreadyCounted)
+            {
+                ++levelCapItems;
+            }
+
             if (progressiveLevelCap)
             {
-                if (!alreadyCounted)
-                {
-                    ++levelCapItems;
-                }
-
                 if (!alreadyRewarded)
                 {
                     ChatHandler(player->GetSession()).SendSysMessage(fmt::format("Your level cap is now |cFF4CFF00{}|r.", GetLevelCap()));
@@ -2231,9 +2231,12 @@ namespace ModArchipelaWoW
                 return;
             }
 
-            if (!alreadyRewarded)
+            // To the level the Level Ups received add up to, not one past the current one: a death knight
+            // is created at 55, above what the start's precollected Level Ups count from.
+            uint8 level = static_cast<uint8>(std::min<uint32>(maxLevel, 1 + levelCapItems));
+            if (!alreadyRewarded && player->GetLevel() < level)
             {
-                player->GiveLevel(player->GetLevel() + 1);
+                player->GiveLevel(level);
             }
             return;
         }

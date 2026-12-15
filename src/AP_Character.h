@@ -249,7 +249,7 @@ namespace ModArchipelaWoW
         /// Set when the slot's Progressive Level Cap items cap the level experience can reach, which the
         /// character's own level then follows instead of waiting for Level Up items.
         bool progressiveLevelCap;
-        /// Progressive Level Cap items received. Rebuilt from the item list the server replays on every
+        /// Progressive Level Cap or Level Up items received, whichever the mode has. Rebuilt from the item list the server replays on every
         /// connection, like progressiveCounts.
         uint32 levelCapItems;
         uint8 apLevel;
