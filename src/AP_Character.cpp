@@ -189,6 +189,11 @@ constexpr ClassQuestReward CLASS_QUEST_REWARDS[] = {
     { CLASS_HUNTER, 10, 6991, 0 },     // Feed Pet
     { CLASS_HUNTER, 10, 982, 0 },      // Revive Pet
     { CLASS_ROGUE, 20, 2842, 0 },      // Poisons
+    // The Ebon Hold's, which the apworld skips. The Deathcharger's quest also teaches Journeyman Riding,
+    // left to Progressive Riding.
+    { CLASS_DEATH_KNIGHT, 55, 53428, 0 }, // Runeforging
+    { CLASS_DEATH_KNIGHT, 55, 48778, 0 }, // Acherus Deathcharger
+    { CLASS_DEATH_KNIGHT, 55, 50977, 0 }, // Death Gate
     { CLASS_SHAMAN, 4, 8071, 5175 },   // Stoneskin Totem, Earth Totem
     { CLASS_SHAMAN, 10, 3599, 5176 },  // Searing Totem, Fire Totem
     { CLASS_SHAMAN, 20, 5394, 5177 },  // Healing Stream Totem, Water Totem
