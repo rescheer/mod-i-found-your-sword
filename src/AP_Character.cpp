@@ -244,6 +244,8 @@ static Optional<uint32> PickStartingPet(uint8 level)
 constexpr uint8 STARTING_GEAR_NONE = 0;
 constexpr uint8 STARTING_GEAR_WAITING = 1;
 constexpr uint8 STARTING_GEAR_GIVEN = 2;
+// A death knight is created at this level, already in gear made for it
+constexpr uint8 DEATH_KNIGHT_START_LEVEL = 55;
 
 // How long the traps wait once the character is done teleporting
 constexpr std::chrono::milliseconds TRAP_DELAY_AFTER_TELEPORT(3 * IN_MILLISECONDS);
@@ -2095,7 +2097,8 @@ namespace ModArchipelaWoW
 
                 player->ModifyMoney(GetStartingGold(startingLevel));
 
-                if (startingLevel > 1 && startingGear == STARTING_GEAR_NONE)
+                bool createdInGear = player->getClass() == CLASS_DEATH_KNIGHT && startingLevel == DEATH_KNIGHT_START_LEVEL;
+                if (startingLevel > 1 && startingGear == STARTING_GEAR_NONE && !createdInGear)
                 {
                     startingGear = STARTING_GEAR_WAITING;
                     SavePreferences();
