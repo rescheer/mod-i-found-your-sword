@@ -1614,10 +1614,36 @@ namespace ModArchipelaWoW
         // Mail -- first, so their own ranks follow below. The race check is the trainer's: one list can
         // hold both factions' spells, as Shattrath's teleports. A randomized spell is refused by
         // OnPlayerCanLearnSpell.
+        auto fitsClassAndRace = [this](uint32 spellId)
+        {
+            if (!player->IsSpellFitByClassAndRace(spellId))
+            {
+                return false;
+            }
+
+            // A wrapper carries no race of its own: the other faction's Summon Warhorse is only told
+            // apart by the mount it teaches.
+            const SpellInfo* spellInfo = sSpellMgr->GetSpellInfo(spellId);
+            if (!spellInfo)
+            {
+                return true;
+            }
+
+            for (const SpellEffectInfo& effect : spellInfo->GetEffects())
+            {
+                if (effect.Effect == SPELL_EFFECT_LEARN_SPELL && effect.TriggerSpell && !player->IsSpellFitByClassAndRace(effect.TriggerSpell))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        };
+
         for (const auto& [spellId, reqLevel] : sArchipelaWoW->GetClassTrainerSpells(player->getClass()))
         {
             if (reqLevel <= maxLevel && sSpellMgr->GetFirstSpellInChain(spellId) == spellId && !player->HasSpell(spellId)
-                && player->IsSpellFitByClassAndRace(spellId))
+                && fitsClassAndRace(spellId))
             {
                 player->learnSpell(spellId);
             }
