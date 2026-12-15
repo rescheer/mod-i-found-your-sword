@@ -138,8 +138,9 @@ namespace ModArchipelaWoW
         /// Teaches the spells, and hands over the totems, of the class quests below the starting level:
         /// a run from level 1 would have done them.
         void GiveClassQuestRewardsBelowStart();
-        /// Teaches the higher ranks of every known spell that a class trainer sells below the
-        /// starting level: a run from level 1 would have bought them with gold this character never got.
+        /// Teaches every spell the class trainers sell below the starting level that is not randomized,
+        /// and the higher ranks of every known spell: a run from level 1 would have bought them with
+        /// gold this character never got.
         void LearnRanksBelowStart();
         /// Raises every known weapon skill and Defense to the starting level's cap, as far as the character's
         /// own level allows.

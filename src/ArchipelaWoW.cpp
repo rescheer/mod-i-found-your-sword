@@ -50,7 +50,8 @@ namespace ModArchipelaWoW
         gearPool(),
         startingGear(),
         gearPoolBuilt(false),
-        classTrainerLevels()
+        classTrainerLevels(),
+        classTrainerSpells()
     {
     }
 
@@ -132,6 +133,13 @@ namespace ModArchipelaWoW
         return itr->second;
     }
 
+    const std::unordered_map<uint32, uint8>& ArchipelaWoW::GetClassTrainerSpells(uint8 playerClass) const
+    {
+        static const std::unordered_map<uint32, uint8> none;
+        auto itr = classTrainerSpells.find(playerClass);
+        return itr == classTrainerSpells.end() ? none : itr->second;
+    }
+
     const std::unordered_map<ObjectGuid::LowType, AP_Character*>& ArchipelaWoW::GetCharacters() const
     {
         return apCharacters;
@@ -180,26 +188,37 @@ namespace ModArchipelaWoW
     void ArchipelaWoW::LoadClassTrainerLevels()
     {
         classTrainerLevels.clear();
+        classTrainerSpells.clear();
         ReturnIfModDisabled;
 
         // The trainer's level rather than the spell's own, which it does not always match. The rank
         // chain itself is not here: some trainer rows leave ReqAbility empty, so it comes from the
-        // spell chains instead.
+        // spell chains instead. A class trainer's Requirement is its class, and the classes that share
+        // a spell may ask different levels for it (Dual Wield).
         QueryResult result = WorldDatabase.Query(
-            "SELECT ts.`SpellId`, MIN(ts.`ReqLevel`) FROM `trainer_spell` ts "
+            "SELECT ts.`SpellId`, t.`Requirement`, MIN(ts.`ReqLevel`) FROM `trainer_spell` ts "
             "JOIN `trainer` t ON t.`Id` = ts.`TrainerId` "
-            "WHERE t.`Type` = {} GROUP BY ts.`SpellId`",
+            "WHERE t.`Type` = {} GROUP BY ts.`SpellId`, t.`Requirement`",
             static_cast<uint32>(Trainer::Type::Class)
         );
         if (!result)
         {
-            AP_LOG_WARN("Could not read the class trainers, characters starting above level 1 will have to buy every higher rank");
+            AP_LOG_WARN("Could not read the class trainers, characters starting above level 1 will have to buy every trainer spell");
             return;
         }
 
         do
         {
-            classTrainerLevels[(*result)[0].Get<uint32>()] = (*result)[1].Get<uint8>();
+            uint32 spellId = (*result)[0].Get<uint32>();
+            uint8 playerClass = static_cast<uint8>((*result)[1].Get<uint32>());
+            uint8 level = (*result)[2].Get<uint8>();
+
+            classTrainerSpells[playerClass][spellId] = level;
+            auto [itr, inserted] = classTrainerLevels.try_emplace(spellId, level);
+            if (!inserted)
+            {
+                itr->second = std::min(itr->second, level);
+            }
         } while (result->NextRow());
     }
 

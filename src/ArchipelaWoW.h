@@ -47,6 +47,8 @@ namespace ModArchipelaWoW
         const Items::StartingGear& GetStartingGear() const;
         /// The level a class trainer asks for the spell, if one sells it
         Optional<uint8> GetClassTrainerLevel(uint32 spellId) const;
+        /// Every spell the class's trainers sell, with the level they ask for it
+        const std::unordered_map<uint32, uint8>& GetClassTrainerSpells(uint8 playerClass) const;
         const std::unordered_map<ObjectGuid::LowType, AP_Character*>& GetCharacters() const;
 
         // Config methods
@@ -123,6 +125,7 @@ namespace ModArchipelaWoW
         Items::StartingGear startingGear;
         bool gearPoolBuilt;
         std::unordered_map<uint32, uint8> classTrainerLevels;
+        std::unordered_map<uint8, std::unordered_map<uint32, uint8>> classTrainerSpells;
 
         void InitializeConfig(bool reload);
         void BuildGearPool();

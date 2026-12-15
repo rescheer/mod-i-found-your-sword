@@ -1608,6 +1608,19 @@ namespace ModArchipelaWoW
         // that carry it to the start.
         uint8 maxLevel = std::min(startingLevel, player->GetLevel());
 
+        // The trainer spells that are no rank of anything known -- a mage's Teleports and Portals, Plate
+        // Mail -- first, so their own ranks follow below. The race check is the trainer's: one list can
+        // hold both factions' spells, as Shattrath's teleports. A randomized spell is refused by
+        // OnPlayerCanLearnSpell.
+        for (const auto& [spellId, reqLevel] : sArchipelaWoW->GetClassTrainerSpells(player->getClass()))
+        {
+            if (reqLevel <= maxLevel && sSpellMgr->GetFirstSpellInChain(spellId) == spellId && !player->HasSpell(spellId)
+                && player->IsSpellFitByClassAndRace(spellId))
+            {
+                player->learnSpell(spellId);
+            }
+        }
+
         // Copied first, as learning a rank adds to the map
         std::vector<uint32> knownSpells;
         for (const auto& [spellId, _] : player->GetSpellMap())
