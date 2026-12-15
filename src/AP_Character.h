@@ -138,6 +138,9 @@ namespace ModArchipelaWoW
         /// Teaches the spells, and hands over the totems, of the class quests below the starting level:
         /// a run from level 1 would have done them.
         void GiveClassQuestRewardsBelowStart();
+        /// Whether this is a death knight starting at the level it is created at, which plays the Ebon Hold
+        /// quests instead of being handed their rewards.
+        bool PlaysEbonHold() const;
         /// Teaches every spell the class trainers sell below the starting level that is not randomized,
         /// and the higher ranks of every known spell: a run from level 1 would have bought them with
         /// gold this character never got.

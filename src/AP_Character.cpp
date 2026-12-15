@@ -189,8 +189,8 @@ constexpr ClassQuestReward CLASS_QUEST_REWARDS[] = {
     { CLASS_HUNTER, 10, 6991, 0 },     // Feed Pet
     { CLASS_HUNTER, 10, 982, 0 },      // Revive Pet
     { CLASS_ROGUE, 20, 2842, 0 },      // Poisons
-    // The Ebon Hold's, which the apworld skips. The Deathcharger's quest also teaches Journeyman Riding,
-    // left to Progressive Riding.
+    // The Ebon Hold's, for a death knight starting above level 55, which skips its quests. The Deathcharger's
+    // quest also teaches Journeyman Riding, left to Progressive Riding.
     { CLASS_DEATH_KNIGHT, 55, 53428, 0 }, // Runeforging
     { CLASS_DEATH_KNIGHT, 55, 48778, 0 }, // Acherus Deathcharger
     { CLASS_DEATH_KNIGHT, 55, 50977, 0 }, // Death Gate
@@ -244,7 +244,7 @@ static Optional<uint32> PickStartingPet(uint8 level)
 constexpr uint8 STARTING_GEAR_NONE = 0;
 constexpr uint8 STARTING_GEAR_WAITING = 1;
 constexpr uint8 STARTING_GEAR_GIVEN = 2;
-// A death knight is created at this level, already in gear made for it
+// The level a death knight is created at
 constexpr uint8 DEATH_KNIGHT_START_LEVEL = 55;
 
 // How long the traps wait once the character is done teleporting
@@ -1581,7 +1581,7 @@ namespace ModArchipelaWoW
         uint8 maxLevel = std::min(startingLevel, player->GetLevel());
         for (const ClassQuestReward& reward : CLASS_QUEST_REWARDS)
         {
-            if (reward.classId != player->getClass() || reward.level > maxLevel)
+            if (reward.classId != player->getClass() || reward.level > maxLevel || PlaysEbonHold())
             {
                 continue;
             }
@@ -1597,6 +1597,11 @@ namespace ModArchipelaWoW
                 player->AddItem(reward.itemId, 1);
             }
         }
+    }
+
+    bool AP_Character::PlaysEbonHold() const
+    {
+        return player->getClass() == CLASS_DEATH_KNIGHT && startingLevel == DEATH_KNIGHT_START_LEVEL;
     }
 
     void AP_Character::LearnRanksBelowStart()
@@ -2132,14 +2137,17 @@ namespace ModArchipelaWoW
             // The item comes with the starting inventory on the first connection, and itemIndex keeps it from doing so again
             if (!alreadyRewarded && itemId == startZoneItemId)
             {
-                // Before the teleport: the core keeps a death knight in the Ebon Hold until it knows Death Gate
+                // Before the teleport: the core keeps a death knight in the Ebon Hold until it knows Death Gate.
+                // One playing the Ebon Hold leaves it at the end of its quests, already in gear made for it.
                 GiveClassQuestRewardsBelowStart();
-                Teleport(zone.value());
+                if (!PlaysEbonHold())
+                {
+                    Teleport(zone.value());
+                }
 
                 player->ModifyMoney(GetStartingGold(startingLevel));
 
-                bool createdInGear = player->getClass() == CLASS_DEATH_KNIGHT && startingLevel == DEATH_KNIGHT_START_LEVEL;
-                if (startingLevel > 1 && startingGear == STARTING_GEAR_NONE && !createdInGear)
+                if (startingLevel > 1 && startingGear == STARTING_GEAR_NONE && !PlaysEbonHold())
                 {
                     startingGear = STARTING_GEAR_WAITING;
                     SavePreferences();
