@@ -64,7 +64,9 @@
 #include <iterator>
 #include <limits>
 #include <list>
+#include <map>
 #include <memory>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -200,6 +202,37 @@ constexpr ClassQuestReward CLASS_QUEST_REWARDS[] = {
     { CLASS_DRUID, 10, 6807, 0 },      // Maul
     { CLASS_DRUID, 14, 8946, 0 },      // Cure Poison
 };
+
+// The effect Tame Beast triggers, recorded on a tamed pet as the spell that made it
+constexpr uint32 TAME_BEAST_EFFECT_SPELL_ID = 13481;
+
+// A random beast for a hunter starting at or above the Tame Beast quests: a family first, so the common
+// ones don't crowd out the rest, then a beast of it that lives in the world at or below the level.
+static Optional<uint32> PickStartingPet(uint8 level)
+{
+    std::map<uint32, std::set<uint32>> beastsByFamily;
+    for (const auto& [spawnId, data] : sObjectMgr->GetAllCreatureData())
+    {
+        if (!(data.phaseMask & PHASEMASK_NORMAL))
+        {
+            continue;
+        }
+
+        const CreatureTemplate* creature = sObjectMgr->GetCreatureTemplate(data.id);
+        if (creature && creature->IsTameable(false) && creature->rank == CREATURE_ELITE_NORMAL && creature->maxlevel <= level)
+        {
+            beastsByFamily[creature->family].insert(creature->Entry);
+        }
+    }
+
+    if (beastsByFamily.empty())
+    {
+        return {};
+    }
+
+    const std::set<uint32>& beasts = Acore::Containers::SelectRandomContainerElement(beastsByFamily).second;
+    return Acore::Containers::SelectRandomContainerElement(beasts);
+}
 
 // The starting gear's progress, saved in `preferences`.`startingGear`
 constexpr uint8 STARTING_GEAR_NONE = 0;
@@ -621,6 +654,7 @@ namespace ModArchipelaWoW
         }
 
         GiveStartingAmmo();
+        GiveStartingPet();
 
         // Right away rather than at the next autosave, like the state below
         player->SaveToDB(false, false);
@@ -753,6 +787,36 @@ namespace ModArchipelaWoW
         }
 
         player->SetAmmo(ammoId.value());
+    }
+
+    void AP_Character::GiveStartingPet()
+    {
+        // The pet the Tame Beast quests at level 10 end with
+        if (player->getClass() != CLASS_HUNTER || startingLevel < 10 || player->GetPet() || (player->GetPetStable() && player->GetPetStable()->CurrentPet))
+        {
+            return;
+        }
+
+        Optional<uint32> entry = PickStartingPet(startingLevel);
+        if (!entry)
+        {
+            return;
+        }
+
+        // As Tame Beast does it, with the pet at the character's level
+        Pet* pet = player->CreateTamedPetFrom(entry.value(), TAME_BEAST_EFFECT_SPELL_ID);
+        if (!pet)
+        {
+            return;
+        }
+
+        pet->GetMap()->AddToMap(pet->ToCreature());
+        player->SetMinion(pet, true);
+        pet->InitTalentForLevel();
+        pet->SavePetToDB(PET_SAVE_AS_CURRENT);
+        player->PetSpellInitialize();
+
+        ChatHandler(player->GetSession()).SendSysMessage(fmt::format("|cFFFFF380{} joins you as your pet!", pet->GetName()));
     }
 
     void AP_Character::Teleport(const Items::ZoneItem& zone)

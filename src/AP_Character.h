@@ -302,6 +302,8 @@ namespace ModArchipelaWoW
         void GiveStartingGear(const Items::StartingGearRole& role);
         void EquipStartingGear(uint8 slot, uint32 itemId);
         void GiveStartingAmmo();
+        /// Gives a hunter starting at level 10 or above a random beast as its pet, unless it already has one.
+        void GiveStartingPet();
         void SyncLocationChecks();
         void CatchUpMissedProgress();
         /// Writes the quests the character has turned in to the slot's data storage, for the launcher's tracker.
