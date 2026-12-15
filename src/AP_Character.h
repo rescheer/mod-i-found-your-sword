@@ -135,6 +135,9 @@ namespace ModArchipelaWoW
         void OnPlayerGetTrainerSpellState(uint32 spellId, Trainer::SpellState& state);
         void OnPlayerBeforeReceiveSpellListFromTrainer(WorldPackets::NPC::TrainerList& trainerList);
         void OnPlayerAfterTrainSpell(Creature* trainer, uint32 spellId);
+        /// Teaches the spells, and hands over the totems, of the class quests below the starting level:
+        /// a run from level 1 would have done them.
+        void GiveClassQuestRewardsBelowStart();
         /// Teaches the higher ranks of every known spell that a class trainer sells below the
         /// starting level: a run from level 1 would have bought them with gold this character never got.
         void LearnRanksBelowStart();

@@ -163,6 +163,44 @@ static uint32 GetStartingGold(uint8 startingLevel)
     return money;
 }
 
+struct ClassQuestReward
+{
+    uint8 classId;
+    uint8 level;
+    uint32 spellId;
+    uint32 itemId;
+};
+
+// What the class quests teach or hand over and no trainer sells, by the quest's minimum level. A run from
+// level 1 picks these up along the way, so a character starting above them is given them. Spells a
+// randomized trainer spell also teaches (the Warhorse, the Felsteed) are left to that spell.
+constexpr ClassQuestReward CLASS_QUEST_REWARDS[] = {
+    { CLASS_WARRIOR, 10, 71, 0 },      // Defensive Stance
+    { CLASS_WARRIOR, 10, 7386, 0 },    // Sunder Armor
+    { CLASS_WARRIOR, 10, 355, 0 },     // Taunt
+    { CLASS_WARRIOR, 30, 2458, 0 },    // Berserker Stance
+    { CLASS_PALADIN, 12, 7328, 0 },    // Redemption
+    { CLASS_HUNTER, 10, 1515, 0 },     // Tame Beast
+    { CLASS_HUNTER, 10, 883, 0 },      // Call Pet
+    { CLASS_HUNTER, 10, 2641, 0 },     // Dismiss Pet
+    { CLASS_HUNTER, 10, 6991, 0 },     // Feed Pet
+    { CLASS_HUNTER, 10, 982, 0 },      // Revive Pet
+    { CLASS_ROGUE, 20, 2842, 0 },      // Poisons
+    { CLASS_SHAMAN, 4, 8071, 5175 },   // Stoneskin Totem, Earth Totem
+    { CLASS_SHAMAN, 10, 3599, 5176 },  // Searing Totem, Fire Totem
+    { CLASS_SHAMAN, 20, 5394, 5177 },  // Healing Stream Totem, Water Totem
+    { CLASS_SHAMAN, 30, 0, 5178 },     // Air Totem
+    { CLASS_WARLOCK, 10, 697, 0 },     // Summon Voidwalker
+    { CLASS_WARLOCK, 20, 712, 0 },     // Summon Succubus
+    { CLASS_WARLOCK, 30, 691, 0 },     // Summon Felhunter
+    { CLASS_WARLOCK, 50, 1122, 0 },    // Inferno
+    { CLASS_WARLOCK, 60, 18540, 0 },   // Ritual of Doom
+    { CLASS_DRUID, 10, 5487, 0 },      // Bear Form
+    { CLASS_DRUID, 10, 6795, 0 },      // Growl
+    { CLASS_DRUID, 10, 6807, 0 },      // Maul
+    { CLASS_DRUID, 14, 8946, 0 },      // Cure Poison
+};
+
 // The starting gear's progress, saved in `preferences`.`startingGear`
 constexpr uint8 STARTING_GEAR_NONE = 0;
 constexpr uint8 STARTING_GEAR_WAITING = 1;
@@ -1457,6 +1495,34 @@ namespace ModArchipelaWoW
         grantingSpell = spellId;
         player->learnSpell(spellId);
         grantingSpell = 0;
+    }
+
+    void AP_Character::GiveClassQuestRewardsBelowStart()
+    {
+        if (startingLevel <= 1)
+        {
+            return;
+        }
+
+        uint8 maxLevel = std::min(startingLevel, player->GetLevel());
+        for (const ClassQuestReward& reward : CLASS_QUEST_REWARDS)
+        {
+            if (reward.classId != player->getClass() || reward.level > maxLevel)
+            {
+                continue;
+            }
+
+            if (reward.spellId && !player->HasSpell(reward.spellId))
+            {
+                player->learnSpell(reward.spellId);
+            }
+
+            // Given back if lost, as the quest that hands it out has been skipped
+            if (reward.itemId && !player->HasItemCount(reward.itemId, 1, true))
+            {
+                player->AddItem(reward.itemId, 1);
+            }
+        }
     }
 
     void AP_Character::LearnRanksBelowStart()
@@ -3139,6 +3205,8 @@ namespace ModArchipelaWoW
         // Runs after the loop above, so every spell the multiworld has already handed over has been
         // recorded and only the ones the character was never meant to have are taken back.
         RemoveUngrantedSpells();
+        // First, so the trainer ranks of what it teaches follow
+        GiveClassQuestRewardsBelowStart();
         LearnRanksBelowStart();
         RaiseSkillsToStart();
 
