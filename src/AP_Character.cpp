@@ -1172,6 +1172,12 @@ namespace ModArchipelaWoW
         Optional<int> locationId = locations.spells.GetLocationId(spellId);
         if (!locationId.has_value())
         {
+            // A randomized spell with no check, as one sold below the starting level: buying it would
+            // teach nothing and send nothing, so it waits for its item instead of taking the gold.
+            if (state == Trainer::SpellState::Available && items.spells.IsRandomized(spellId))
+            {
+                state = Trainer::SpellState::Unavailable;
+            }
             return;
         }
 
