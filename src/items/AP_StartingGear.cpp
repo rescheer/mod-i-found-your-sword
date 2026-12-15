@@ -511,6 +511,12 @@ namespace ModArchipelaWoW::Items
                         continue;
                     }
 
+                    // A hunter knows thrown weapons, but its shots and the ammo it is given need a bow or gun
+                    if (item->InventoryType == INVTYPE_THROWN && player->getClass() == CLASS_HUNTER)
+                    {
+                        continue;
+                    }
+
                     for (Piece piece : PiecesOf(item))
                     {
                         float score = Score(item, role, heaviestArmor, piece == Piece::OffHandWeapon ? OFF_HAND_DPS_FACTOR : 1.0f);
