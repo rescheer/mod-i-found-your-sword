@@ -246,6 +246,8 @@ constexpr uint8 STARTING_GEAR_WAITING = 1;
 constexpr uint8 STARTING_GEAR_GIVEN = 2;
 // The level a death knight is created at
 constexpr uint8 DEATH_KNIGHT_START_LEVEL = 55;
+// The lowest level a death knight is offered starting gear at: below it, the gear it is created with is better
+constexpr uint8 DEATH_KNIGHT_STARTING_GEAR_LEVEL = 70;
 
 // How long the traps wait once the character is done teleporting
 constexpr std::chrono::milliseconds TRAP_DELAY_AFTER_TELEPORT(3 * IN_MILLISECONDS);
@@ -687,11 +689,12 @@ namespace ModArchipelaWoW
         }
 
         // What the character was created wearing makes way. Anything better was earned while the gear
-        // waited for a role, so it stays and the new piece is mailed instead.
+        // waited for a role, so it stays and the new piece is mailed instead. A death knight is created
+        // in uncommon gear, so it is replaced outright.
         for (uint8 used : slots)
         {
             Item* current = player->GetItemByPos(INVENTORY_SLOT_BAG_0, used);
-            if (current && current->GetTemplate()->Quality >= ITEM_QUALITY_UNCOMMON)
+            if (current && current->GetTemplate()->Quality >= ITEM_QUALITY_UNCOMMON && player->getClass() != CLASS_DEATH_KNIGHT)
             {
                 MailItemReward(itemId, 0, ap->GetPlayerNumber());
                 return;
@@ -2153,7 +2156,8 @@ namespace ModArchipelaWoW
 
                 player->ModifyMoney(GetStartingGold(startingLevel));
 
-                if (startingLevel > 1 && startingGear == STARTING_GEAR_NONE && !PlaysEbonHold())
+                bool deathKnightKeepsGear = player->getClass() == CLASS_DEATH_KNIGHT && startingLevel < DEATH_KNIGHT_STARTING_GEAR_LEVEL;
+                if (startingLevel > 1 && startingGear == STARTING_GEAR_NONE && !deathKnightKeepsGear)
                 {
                     startingGear = STARTING_GEAR_WAITING;
                     SavePreferences();
