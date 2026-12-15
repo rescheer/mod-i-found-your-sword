@@ -821,6 +821,8 @@ namespace ModArchipelaWoW
         pet->GetMap()->AddToMap(pet->ToCreature());
         player->SetMinion(pet, true);
         pet->InitTalentForLevel();
+        // A fresh tame starts unhappy; this pet should start happy instead
+        pet->SetPower(POWER_HAPPINESS, pet->GetMaxPower(POWER_HAPPINESS));
         pet->SavePetToDB(PET_SAVE_AS_CURRENT);
         player->PetSpellInitialize();
 
