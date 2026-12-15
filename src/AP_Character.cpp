@@ -617,7 +617,7 @@ namespace ModArchipelaWoW
             return;
         }
 
-        // Once per login. Closed unanswered, the menu waits at the top of the stone's, and opens again on the next login.
+        // Once per login and per resurrection. Closed unanswered, the menu waits at the top of the stone's.
         if (!startingGearPrompted)
         {
             startingGearPrompted = true;
@@ -2319,6 +2319,8 @@ namespace ModArchipelaWoW
     void AP_Character::OnPlayerResurrect()
     {
         ApplyPendingWorldBuffs();
+        // Dying closes the starting gear menu, so it opens again once alive
+        startingGearPrompted = false;
     }
 
     void AP_Character::ApplyWorldBuff()
