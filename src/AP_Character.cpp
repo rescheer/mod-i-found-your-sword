@@ -147,6 +147,7 @@ constexpr StartingGold STARTING_GOLD[] = {
     { 30, 2 * GOLD },
     { 40, 12 * GOLD },
     { 50, 15 * GOLD },
+    { 55, 20 * GOLD },
     { 60, 29 * GOLD },
     { 70, 220 * GOLD },
 };
