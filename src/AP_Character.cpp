@@ -2089,6 +2089,8 @@ namespace ModArchipelaWoW
             // The item comes with the starting inventory on the first connection, and itemIndex keeps it from doing so again
             if (!alreadyRewarded && itemId == startZoneItemId)
             {
+                // Before the teleport: the core keeps a death knight in the Ebon Hold until it knows Death Gate
+                GiveClassQuestRewardsBelowStart();
                 Teleport(zone.value());
 
                 player->ModifyMoney(GetStartingGold(startingLevel));
